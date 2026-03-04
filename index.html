@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UZWORK</title>
+  <link rel="icon" type="image/svg+xml" href="./styles/uzwork-logo.svg">
+  <link rel="stylesheet" href="./styles/style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <div class="boot-loader"></div>
+  </div>
+  <script>
+    (function bootstrapUzwork() {
+      const params = new URLSearchParams(window.location.search);
+      const backendFromQuery = params.get('backend') || '';
+      let backendFromStorage = '';
+      try {
+        backendFromStorage = window.localStorage.getItem('uzwork_backend_url') || '';
+      } catch (error) {
+        backendFromStorage = '';
+      }
+
+      const hostName = (window.location.hostname || '').toLowerCase();
+      const isLocalHost = hostName === 'localhost' || hostName === '127.0.0.1';
+      let safeBackendFromStorage = backendFromStorage.trim();
+      if (safeBackendFromStorage && !isLocalHost) {
+        try {
+          const storedHost = new URL(safeBackendFromStorage).hostname.toLowerCase();
+          if (storedHost === 'localhost' || storedHost === '127.0.0.1') {
+            safeBackendFromStorage = '';
+            window.localStorage.removeItem('uzwork_backend_url');
+          }
+        } catch (error) {
+          safeBackendFromStorage = '';
+        }
+      }
+      const fallbackBackend = isLocalHost && window.location.port !== '3000'
+        ? `${window.location.protocol === 'https:' ? 'https:' : 'http:'}//${window.location.hostname || 'localhost'}:3000`
+        : window.location.origin;
+      const selectedBase = (backendFromQuery || safeBackendFromStorage || fallbackBackend).trim();
+      const backendBase = (selectedBase || fallbackBackend).replace(/\/+$/, '');
+      window.__UZWORK_BACKEND_URL = backendBase;
+
+      const primarySocketScript = document.createElement('script');
+      primarySocketScript.src = 'https://cdn.socket.io/4.8.1/socket.io.min.js';
+      primarySocketScript.async = true;
+      primarySocketScript.crossOrigin = 'anonymous';
+
+      primarySocketScript.onerror = () => {
+        const fallbackSocketScript = document.createElement('script');
+        fallbackSocketScript.src = `${backendBase}/socket.io/socket.io.js`;
+        fallbackSocketScript.async = true;
+        fallbackSocketScript.onerror = () => {
+          console.error('Socket script yuklanmadi:', fallbackSocketScript.src);
+        };
+        document.head.appendChild(fallbackSocketScript);
+      };
+
+      document.head.appendChild(primarySocketScript);
+
+      window.setTimeout(() => {
+        const appRoot = document.getElementById('app');
+        if (!appRoot || !appRoot.querySelector('.boot-loader')) {
+          return;
+        }
+
+        appRoot.innerHTML = `
+          <article class="card empty-card">
+            <h2>Ilova ochilmadi</h2>
+            <p class="muted">Sahifani Ctrl+F5 bilan yangilang. Agar local rejimda bo'lsangiz backendni <strong>http://127.0.0.1:3000</strong> da ishga tushiring.</p>
+          </article>
+        `;
+      }, 5000);
+    }());
+  </script>
+  <script type="module" src="./js/app.js?v=20260303_2208"></script>
+</body>
+</html>
